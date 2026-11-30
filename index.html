@@ -1,4 +1,15 @@
 <!DOCTYPE html>
+<!--
+  Gestión de Activos Fijos — app de una sola página (HTML + JS, sin backend).
+  - Registra activos por sociedad: consecutivos (número AF y código interno
+    joyería-tipo-consecutivo) independientes por sociedad.
+  - Importar Excel: la sociedad destino toma el nombre del archivo y se crea si no
+    existe; las joyerías del archivo se agregan al Maestro de esa sociedad.
+  - Exportar Excel: hoja de activos + hoja MAESTRO de la sociedad seleccionada.
+  - LIMITACIÓN: los datos viven en localStorage (solo en el navegador de cada
+    usuario). La base central en server4 está planificada (ver README.md).
+  - Publicada en GitHub Pages: https://calidad025.github.io/activos-fijos/
+-->
 <html lang="es">
 <head>
 <meta charset="UTF-8">
@@ -707,10 +718,22 @@ function closeSociedadModal() { document.getElementById('sociedadModal').classLi
 function renderSociedadList() {
   document.getElementById('sociedadList').innerHTML = sociedades.map(s =>
     '<div style="display:flex;align-items:center;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--border)">' +
-    '<span style="font-size:.85rem">' + esc(s) + '</span>' +
+    '<span style="font-size:.85rem">' + esc(s) + ' <span style="color:var(--text-muted);font-size:.75rem">(' + (activos[s] || []).length + ' activos)</span></span>' +
+    '<span style="display:flex;gap:6px">' +
+    ((activos[s] || []).length > 0 ? '<button class="btn btn-sm btn-secondary" onclick="vaciarActivosSociedad(\'' + esc(s).replace(/'/g,"\\'") + '\')">Vaciar activos</button>' : '') +
     (sociedades.length > 1 ? '<button class="btn btn-sm btn-danger" onclick="removeSociedad(\'' + esc(s).replace(/'/g,"\\'") + '\')">Eliminar</button>' : '') +
-    '</div>'
+    '</span></div>'
   ).join('');
+}
+// Borra los activos de una sociedad conservando la sociedad y su Maestro de joyerías
+function vaciarActivosSociedad(name) {
+  const n = (activos[name] || []).length;
+  if (!confirm('Se borrarán los ' + n + ' activos de "' + name + '". La sociedad y su Maestro de joyerías se conservan. ¿Continuar?')) return;
+  activos[name] = [];
+  persist();
+  renderSociedadList();
+  refreshAll();
+  showToast('Activos de ' + name + ' eliminados');
 }
 function addSociedad() {
   const inp = document.getElementById('newSociedad');
@@ -1195,9 +1218,62 @@ function findValueColumn(ws, headers) {
   return -1;
 }
 
+// Normaliza un nombre para compararlo: sin tildes, mayúsculas y solo letras/números
+// (así "MERCANTIL DEL CAUCA S A S" coincide con "MERCANTIL DEL CAUCA S.A.S")
+function normSociedad(s) {
+  return (s || '').normalize('NFD').replace(/[̀-ͯ]/g, '')
+    .toUpperCase().replace(/[^A-Z0-9]/g, '');
+}
+
+// Nombre de sociedad a partir del nombre del archivo: "Aburra.xlsx" -> "ABURRA".
+// Quita la extensión y el prefijo que pone "Exportar Excel" (ACTIVOS_FIJOS_).
+function sociedadDesdeArchivo(fileName) {
+  return (fileName || '')
+    .replace(/\.[^.]+$/, '')
+    .replace(/^ACTIVOS_FIJOS_/i, '')
+    .replace(/[_]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .toUpperCase();
+}
+
+// Selecciona la sociedad destino de la importación; la crea si no existe.
+function prepararSociedadImportacion(fileName) {
+  const sugerido = sociedadDesdeArchivo(fileName);
+  const nombre = (prompt('Los activos se importarán en la sociedad:', sugerido) || '').trim().toUpperCase();
+  if (!nombre) return null;
+  const existente = sociedades.find(s => normSociedad(s) === normSociedad(nombre));
+  const destino = existente || nombre;
+  if (!existente) {
+    sociedades.push(destino);
+    joyerias[destino] = [];
+    activos[destino] = [];
+  }
+  currentSociedad = destino;
+  return { nombre: destino, nueva: !existente };
+}
+
+// Agrega al Maestro de la sociedad actual las joyerías que vengan en los activos importados.
+function agregarJoyeriasImportadas(acts) {
+  const joys = getSociedadJoyerias();
+  const existentes = new Set(joys.map(j => normSociedad(j.nombre)));
+  let nuevas = 0;
+  acts.forEach(a => {
+    const nombre = (a.joyeria || '').trim().toUpperCase();
+    if (!nombre || existentes.has(normSociedad(nombre))) return;
+    const cod = (a.codJoyeria || (a.codInterno || '').split('-')[0] || '').toUpperCase();
+    joys.push({ nombre: nombre, cod: cod, cc: a.cc || '' });
+    existentes.add(normSociedad(nombre));
+    nuevas++;
+  });
+  return nuevas;
+}
+
 function handleImport(e) {
   const file = e.target.files[0];
   if (!file) return;
+  const destino = prepararSociedadImportacion(file.name);
+  if (!destino) { e.target.value = ''; showToast('Importación cancelada', 'var(--warning)'); return; }
   const reader = new FileReader();
   reader.onload = function(ev) {
     try {
@@ -1213,6 +1289,7 @@ function handleImport(e) {
       const valCol = findValueColumn(ws, headers);
 
       const existingCodes = new Set(getSociedadActivos().map(a => a.codInterno));
+      const importados = [];
       let count = 0, skipped = 0, duplicates = 0;
 
       for (let i = 1; i < rawData.length; i++) {
@@ -1261,14 +1338,16 @@ function handleImport(e) {
 
         if (codInterno) existingCodes.add(codInterno);
         getSociedadActivos().push(activo);
+        importados.push(activo);
         count++;
       }
 
+      const joyNuevas = agregarJoyeriasImportadas(importados);
       persist();
       refreshAll();
 
       // Build consecutive summary
-      showImportSummary(count, skipped, duplicates);
+      showImportSummary(count, skipped, duplicates, destino, joyNuevas);
 
     } catch (err) {
       showToast('Error al importar: ' + err.message, 'var(--danger)');
@@ -1279,7 +1358,7 @@ function handleImport(e) {
   e.target.value = '';
 }
 
-function showImportSummary(count, skipped, duplicates) {
+function showImportSummary(count, skipped, duplicates, destino, joyNuevas) {
   const acts = getSociedadActivos();
 
   // Calculate max consecutives per prefix
@@ -1307,6 +1386,10 @@ function showImportSummary(count, skipped, duplicates) {
   const sorted = Object.entries(consecutivos).sort((a,b) => a[0].localeCompare(b[0]));
 
   let html = '<div style="margin-bottom:16px">' +
+    '<p style="font-size:.9rem;margin:0 0 10px">Sociedad: <strong>' + esc(destino.nombre) + '</strong>' +
+    (destino.nueva ? ' <span class="badge badge-success">nueva</span>' : '') +
+    (joyNuevas > 0 ? ' · ' + joyNuevas + ' joyería' + (joyNuevas !== 1 ? 's' : '') + ' agregada' + (joyNuevas !== 1 ? 's' : '') + ' al Maestro' : '') +
+    '</p>' +
     '<div style="display:flex;gap:12px;flex-wrap:wrap;margin-bottom:12px">' +
     '<span class="badge badge-success" style="font-size:.82rem;padding:6px 14px">' + count + ' importados</span>' +
     (duplicates > 0 ? '<span class="badge badge-warning" style="font-size:.82rem;padding:6px 14px">' + duplicates + ' duplicados omitidos</span>' : '') +
@@ -1343,6 +1426,9 @@ function refreshAll() {
   const now = new Date();
   document.getElementById('fFechaAdq').value = now.toISOString().slice(0,10);
   document.getElementById('fMesCausacion').value = now.toISOString().slice(0,7);
+  // Re-pinta la pestaña visible para que muestre la sociedad seleccionada
+  const tabActiva = document.querySelector('.tab.active');
+  if (tabActiva) switchTab(tabActiva.dataset.tab);
 }
 
 refreshAll();

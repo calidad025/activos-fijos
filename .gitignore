@@ -1,0 +1,9 @@
+# Bloque mínimo equipo TI AYNN-OROEXPRESS
+.claude/settings.local.json
+CLAUDE.local.md
+.env
+
+# Datos de activos (nunca subir Excel con información de las sociedades)
+*.xlsx
+*.xls
+*.csv
