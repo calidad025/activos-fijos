@@ -1,0 +1,1351 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Gestión de Activos Fijos</title>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<style>
+:root {
+  --bg: #f6f7f9;
+  --surface: #ffffff;
+  --surface-alt: #f0f2f5;
+  --border: #d8dce3;
+  --border-focus: #3b6de0;
+  --text: #1a1d23;
+  --text-secondary: #5a6070;
+  --text-muted: #8891a0;
+  --accent: #3b6de0;
+  --accent-light: #e8eefb;
+  --accent-hover: #2d5bc7;
+  --danger: #d64545;
+  --danger-light: #fce8e8;
+  --success: #2d8a4e;
+  --success-light: #e6f4ec;
+  --warning: #c5820d;
+  --warning-light: #fef3d6;
+  --radius: 8px;
+  --shadow: 0 1px 3px rgba(0,0,0,.08);
+  --shadow-lg: 0 4px 16px rgba(0,0,0,.1);
+  color-scheme: light dark;
+  box-sizing: border-box;
+  padding-top: env(safe-area-inset-top, 0px);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0f1116;
+    --surface: #1a1d24;
+    --surface-alt: #22262e;
+    --border: #333842;
+    --border-focus: #5b8af0;
+    --text: #e4e6ea;
+    --text-secondary: #a0a6b4;
+    --text-muted: #6b7280;
+    --accent: #5b8af0;
+    --accent-light: #1e2a44;
+    --accent-hover: #7ba2f5;
+    --danger: #ef6b6b;
+    --danger-light: #2d1a1a;
+    --success: #4caf6e;
+    --success-light: #1a2d20;
+    --warning: #e0a030;
+    --warning-light: #2d2510;
+    --shadow: 0 1px 3px rgba(0,0,0,.3);
+    --shadow-lg: 0 4px 16px rgba(0,0,0,.4);
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0f1116;
+  --surface: #1a1d24;
+  --surface-alt: #22262e;
+  --border: #333842;
+  --border-focus: #5b8af0;
+  --text: #e4e6ea;
+  --text-secondary: #a0a6b4;
+  --text-muted: #6b7280;
+  --accent: #5b8af0;
+  --accent-light: #1e2a44;
+  --accent-hover: #7ba2f5;
+  --danger: #ef6b6b;
+  --danger-light: #2d1a1a;
+  --success: #4caf6e;
+  --success-light: #1a2d20;
+  --warning: #e0a030;
+  --warning-light: #2d2510;
+  --shadow: 0 1px 3px rgba(0,0,0,.3);
+  --shadow-lg: 0 4px 16px rgba(0,0,0,.4);
+}
+
+*, *::before, *::after { box-sizing: inherit; }
+html { scroll-padding-top: env(safe-area-inset-top, 0px); }
+body {
+  margin: 0; font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+  background: var(--bg); color: var(--text);
+  line-height: 1.5; height: 100%;
+}
+
+.app-header {
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+  padding: 16px 24px;
+  display: flex; align-items: center; gap: 16px;
+  flex-wrap: wrap;
+  position: sticky; top: env(safe-area-inset-top, 0px); z-index: 10;
+}
+body::before {
+  content: ""; position: fixed; inset: 0 0 auto;
+  height: env(safe-area-inset-top, 0px);
+  background: var(--surface); z-index: 10;
+}
+.app-header h1 {
+  font-size: 1.15rem; font-weight: 700; margin: 0;
+  white-space: nowrap;
+}
+.header-actions { display: flex; gap: 8px; margin-left: auto; flex-wrap: wrap; }
+
+.tabs {
+  display: flex; gap: 0; border-bottom: 2px solid var(--border);
+  background: var(--surface); padding: 0 24px;
+  overflow-x: auto;
+}
+.tab {
+  padding: 12px 20px; cursor: pointer; font-size: .875rem;
+  font-weight: 500; color: var(--text-secondary);
+  border-bottom: 2px solid transparent;
+  margin-bottom: -2px; white-space: nowrap;
+  transition: color .15s, border-color .15s;
+  background: none; border-left: none; border-right: none; border-top: none;
+}
+.tab:hover { color: var(--text); }
+.tab.active { color: var(--accent); border-bottom-color: var(--accent); }
+
+.container { max-width: 1400px; margin: 0 auto; padding: 20px 24px; }
+
+.card {
+  background: var(--surface); border-radius: var(--radius);
+  box-shadow: var(--shadow); border: 1px solid var(--border);
+  padding: 24px; margin-bottom: 20px;
+}
+.card-title {
+  font-size: 1rem; font-weight: 600; margin: 0 0 20px;
+  display: flex; align-items: center; gap: 8px;
+}
+
+.form-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 16px;
+}
+.form-group { display: flex; flex-direction: column; gap: 4px; }
+.form-group.full-width { grid-column: 1 / -1; }
+.form-group label {
+  font-size: .78rem; font-weight: 600; color: var(--text-secondary);
+  letter-spacing: .02em;
+}
+.form-group input, .form-group select, .form-group textarea {
+  padding: 8px 12px; border: 1px solid var(--border);
+  border-radius: 6px; font-size: .875rem;
+  background: var(--surface); color: var(--text);
+  transition: border-color .15s;
+}
+.form-group input:focus, .form-group select:focus, .form-group textarea:focus {
+  outline: none; border-color: var(--border-focus);
+  box-shadow: 0 0 0 3px rgba(59,109,224,.15);
+}
+.form-group input:read-only {
+  background: var(--surface-alt); color: var(--text-muted);
+}
+
+.btn {
+  padding: 8px 18px; border-radius: 6px; font-size: .84rem;
+  font-weight: 600; cursor: pointer; border: 1px solid transparent;
+  transition: background .15s, transform .1s;
+  display: inline-flex; align-items: center; gap: 6px;
+  white-space: nowrap;
+}
+.btn:active { transform: scale(.97); }
+.btn-primary { background: var(--accent); color: #fff; }
+.btn-primary:hover { background: var(--accent-hover); }
+.btn-secondary { background: var(--surface-alt); color: var(--text); border-color: var(--border); }
+.btn-secondary:hover { background: var(--border); }
+.btn-danger { background: var(--danger); color: #fff; }
+.btn-danger:hover { opacity: .9; }
+.btn-success { background: var(--success); color: #fff; }
+.btn-success:hover { opacity: .9; }
+.btn-sm { padding: 5px 12px; font-size: .78rem; }
+
+.badge {
+  display: inline-flex; padding: 3px 10px; border-radius: 20px;
+  font-size: .72rem; font-weight: 600;
+}
+.badge-info { background: var(--accent-light); color: var(--accent); }
+.badge-success { background: var(--success-light); color: var(--success); }
+.badge-warning { background: var(--warning-light); color: var(--warning); }
+
+.table-wrapper { overflow-x: auto; margin-top: 16px; }
+table {
+  width: 100%; border-collapse: collapse; font-size: .82rem;
+}
+th {
+  text-align: left; padding: 10px 12px; font-weight: 600;
+  color: var(--text-secondary); background: var(--surface-alt);
+  border-bottom: 2px solid var(--border); white-space: nowrap;
+  position: sticky; top: 0;
+}
+td {
+  padding: 9px 12px; border-bottom: 1px solid var(--border);
+  vertical-align: middle;
+}
+tr:hover td { background: var(--accent-light); }
+
+.stats-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 12px; margin-bottom: 20px;
+}
+.stat-card {
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: var(--radius); padding: 16px;
+  text-align: center;
+}
+.stat-value { font-size: 1.5rem; font-weight: 700; color: var(--accent); }
+.stat-label { font-size: .75rem; color: var(--text-muted); margin-top: 2px; }
+
+.search-bar {
+  display: flex; gap: 10px; margin-bottom: 16px;
+  flex-wrap: wrap; align-items: center;
+}
+.search-bar input, .search-bar select {
+  padding: 8px 12px; border: 1px solid var(--border);
+  border-radius: 6px; font-size: .84rem;
+  background: var(--surface); color: var(--text);
+  min-width: 160px;
+}
+.search-bar input:focus, .search-bar select:focus {
+  outline: none; border-color: var(--border-focus);
+}
+
+.toast {
+  position: fixed; bottom: 24px; right: 24px;
+  background: var(--success); color: #fff;
+  padding: 12px 20px; border-radius: var(--radius);
+  font-size: .84rem; font-weight: 500;
+  box-shadow: var(--shadow-lg); z-index: 100;
+  transform: translateY(80px); opacity: 0;
+  transition: transform .3s, opacity .3s;
+}
+.toast.show { transform: translateY(0); opacity: 1; }
+
+.empty-state {
+  text-align: center; padding: 48px 24px;
+  color: var(--text-muted);
+}
+.empty-state svg { width: 48px; height: 48px; margin-bottom: 12px; opacity: .4; }
+
+.modal-backdrop {
+  position: fixed; inset: 0; background: rgba(0,0,0,.45);
+  z-index: 50; display: flex; align-items: center; justify-content: center;
+  padding: 24px;
+}
+.modal {
+  background: var(--surface); border-radius: 12px;
+  box-shadow: var(--shadow-lg); width: 100%; max-width: 500px;
+  padding: 24px; max-height: 80vh; overflow-y: auto;
+}
+.modal h3 { margin: 0 0 16px; font-size: 1.05rem; }
+
+.hidden { display: none !important; }
+
+@media (max-width: 600px) {
+  .app-header { padding: 12px 16px; }
+  .container { padding: 12px 16px; }
+  .card { padding: 16px; }
+  .form-grid { grid-template-columns: 1fr; }
+  .tabs { padding: 0 12px; }
+  .tab { padding: 10px 14px; font-size: .8rem; }
+}
+</style>
+</head>
+<body>
+
+<header class="app-header">
+  <h1>Activos Fijos</h1>
+  <div style="display:flex;gap:6px;align-items:center">
+    <select id="sociedadSelect" style="padding:6px 10px;border:1px solid var(--border);border-radius:6px;font-size:.82rem;background:var(--surface);color:var(--text);font-weight:600">
+    </select>
+    <button class="btn btn-sm btn-secondary" onclick="openSociedadModal()" title="Gestionar sociedades">+</button>
+  </div>
+  <div class="header-actions">
+    <button class="btn btn-sm btn-success" onclick="exportToExcel()">Exportar Excel</button>
+    <button class="btn btn-sm btn-secondary" onclick="importFromExcel()">Importar</button>
+    <input type="file" id="importFile" accept=".xlsx,.xls,.csv" class="hidden" onchange="handleImport(event)">
+  </div>
+</header>
+
+<nav class="tabs">
+  <button class="tab active" data-tab="crear" onclick="switchTab('crear')">Crear Activo</button>
+  <button class="tab" data-tab="listado" onclick="switchTab('listado')">Listado</button>
+  <button class="tab" data-tab="maestro" onclick="switchTab('maestro')">Maestro Joyerías</button>
+  <button class="tab" data-tab="consecutivos" onclick="switchTab('consecutivos')">Consecutivos</button>
+  <button class="tab" data-tab="resumen" onclick="switchTab('resumen')">Resumen</button>
+</nav>
+
+<!-- TAB: CREAR ACTIVO -->
+<div class="container tab-content" id="tab-crear">
+  <div class="stats-row">
+    <div class="stat-card">
+      <div class="stat-value" id="totalActivos">0</div>
+      <div class="stat-label">Total Activos</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-value" id="activosMes">0</div>
+      <div class="stat-label">Creados este mes</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-value" id="valorTotal">$0</div>
+      <div class="stat-label">Valor total</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-value" id="joyeriasActivas">0</div>
+      <div class="stat-label">Joyerías activas</div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">
+      <svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
+      Nuevo activo fijo
+    </div>
+    <div class="form-grid">
+      <div class="form-group">
+        <label>Joyería</label>
+        <select id="fJoyeria" onchange="onJoyeriaChange()">
+          <option value="">Seleccionar...</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label>Codificación</label>
+        <input type="text" id="fCodJoyeria" readonly placeholder="Auto">
+      </div>
+      <div class="form-group">
+        <label>Centro de costos</label>
+        <input type="text" id="fCC" readonly placeholder="Auto">
+      </div>
+      <div class="form-group">
+        <label>Tipo de documento</label>
+        <select id="fTipoDoc" onchange="updateCodigoInterno()">
+          <option value="">Seleccionar...</option>
+          <option value="ME">ME - Mejoras</option>
+          <option value="EQ">EQ - Equipo</option>
+          <option value="EO">EO - Equipo oficina</option>
+          <option value="EP">EP - Equipo proceso</option>
+          <option value="ET">ET - Equipo transporte</option>
+          <option value="CM">CM - Compra mayor</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label>Código interno AF</label>
+        <input type="text" id="fCodInterno" readonly placeholder="Auto">
+      </div>
+      <div class="form-group">
+        <label>Número activo fijo</label>
+        <input type="text" id="fNumAF" readonly placeholder="Auto">
+      </div>
+      <div class="form-group" style="grid-column: span 2">
+        <label>Descripción</label>
+        <input type="text" id="fDescripcion" placeholder="Ej: COMPRA DE EQUIPO DE COMPUTO" maxlength="80">
+      </div>
+      <div class="form-group">
+        <label>Tipo inventario</label>
+        <select id="fTipoInv">
+          <option value="AF240501">AF240501</option>
+          <option value="AF249901">AF249901</option>
+          <option value="AF280501">AF280501</option>
+          <option value="AF289901">AF289901</option>
+          <option value="AF400501">AF400501</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label>Fecha adquisición</label>
+        <input type="date" id="fFechaAdq">
+      </div>
+      <div class="form-group">
+        <label>Valor ($)</label>
+        <input type="text" id="fValor" placeholder="0" oninput="formatCurrency(this)">
+      </div>
+      <div class="form-group">
+        <label>Meses depreciación</label>
+        <select id="fMesesDep">
+          <option value="36">36</option>
+          <option value="60" selected>60</option>
+          <option value="120">120</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label>NIT Proveedor</label>
+        <input type="text" id="fNIT" placeholder="Ej: 901453806">
+      </div>
+      <div class="form-group">
+        <label>Proveedor</label>
+        <input type="text" id="fProveedor" placeholder="Nombre del proveedor">
+      </div>
+      <div class="form-group">
+        <label>No. factura proveedor</label>
+        <input type="text" id="fNoFactura" placeholder="Número de factura">
+      </div>
+      <div class="form-group">
+        <label>FCG</label>
+        <input type="text" id="fFCG" placeholder="FCG">
+      </div>
+      <div class="form-group">
+        <label>Mes de causación</label>
+        <input type="month" id="fMesCausacion">
+      </div>
+      <div class="form-group">
+        <label>Creada por</label>
+        <input type="text" id="fCreadaPor" placeholder="Tu nombre">
+      </div>
+    </div>
+    <div style="margin-top:20px;display:flex;gap:10px;flex-wrap:wrap">
+      <button class="btn btn-primary" onclick="guardarActivo()">Guardar activo</button>
+      <button class="btn btn-secondary" onclick="limpiarFormulario()">Limpiar</button>
+      <button class="btn btn-secondary" onclick="guardarYSeguir()">Guardar y crear otro</button>
+    </div>
+  </div>
+
+  <!-- Últimos creados -->
+  <div class="card">
+    <div class="card-title">Últimos activos creados</div>
+    <div class="table-wrapper">
+      <table>
+        <thead>
+          <tr>
+            <th>No. AF</th><th>Joyería</th><th>Código</th><th>Descripción</th>
+            <th>Valor</th><th>Fecha</th><th>Mes</th><th></th>
+          </tr>
+        </thead>
+        <tbody id="ultimosBody"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- TAB: LISTADO -->
+<div class="container tab-content hidden" id="tab-listado">
+  <div class="card">
+    <div class="card-title">Listado completo de activos</div>
+    <div class="search-bar">
+      <input type="text" id="searchText" placeholder="Buscar por descripción, código..." oninput="filtrarListado()">
+      <select id="filterJoyeria" onchange="filtrarListado()">
+        <option value="">Todas las joyerías</option>
+      </select>
+      <select id="filterTipoDoc" onchange="filtrarListado()">
+        <option value="">Todos los tipos</option>
+        <option value="ME">ME</option><option value="EQ">EQ</option>
+        <option value="EO">EO</option><option value="EP">EP</option>
+        <option value="ET">ET</option><option value="CM">CM</option>
+      </select>
+      <select id="filterMes" onchange="filtrarListado()">
+        <option value="">Todos los meses</option>
+      </select>
+      <span id="countResults" class="badge badge-info" style="margin-left:auto">0 resultados</span>
+    </div>
+    <div class="table-wrapper" style="max-height:60vh;overflow-y:auto">
+      <table>
+        <thead>
+          <tr>
+            <th>No. AF</th><th>Joyería</th><th>C.O.</th><th>Cod.</th>
+            <th>Tipo Doc</th><th>Código Interno</th><th>Descripción</th>
+            <th>Tipo Inv.</th><th>Fecha Adq.</th><th>Valor</th>
+            <th>Meses Dep.</th><th>Proveedor</th><th>Mes Caus.</th><th></th>
+          </tr>
+        </thead>
+        <tbody id="listadoBody"></tbody>
+      </table>
+    </div>
+    <div class="empty-state hidden" id="emptyList">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 9h6M9 13h4"/></svg>
+      <p>No hay activos registrados para esta sociedad.</p>
+    </div>
+  </div>
+</div>
+
+<!-- TAB: MAESTRO -->
+<div class="container tab-content hidden" id="tab-maestro">
+  <div class="card">
+    <div class="card-title" style="justify-content:space-between">
+      Maestro de joyerías
+      <button class="btn btn-sm btn-primary" onclick="openJoyeriaModal()">Agregar joyería</button>
+    </div>
+    <div class="search-bar">
+      <input type="text" id="searchMaestro" placeholder="Buscar joyería..." oninput="renderMaestro()">
+    </div>
+    <div class="table-wrapper" style="max-height:60vh;overflow-y:auto">
+      <table>
+        <thead>
+          <tr><th>Nombre</th><th>Codificación</th><th>Centro de costos</th><th></th></tr>
+        </thead>
+        <tbody id="maestroBody"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- TAB: CONSECUTIVOS -->
+<div class="container tab-content hidden" id="tab-consecutivos">
+  <div class="card">
+    <div class="card-title" style="justify-content:space-between">
+      <span style="display:flex;align-items:center;gap:8px">
+        <svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h8"/></svg>
+        Estado de consecutivos
+      </span>
+      <span class="badge badge-info" id="nextAFBadge">Próximo AF: —</span>
+    </div>
+    <p style="font-size:.84rem;color:var(--text-secondary);margin:0 0 16px">Cada combinación de codificación + tipo de documento tiene su propio consecutivo. Al crear un activo nuevo, el sistema toma el último número existente y le suma 1.</p>
+    <div class="search-bar">
+      <input type="text" id="searchConsec" placeholder="Buscar por prefijo o joyería..." oninput="renderConsecutivos()">
+      <select id="filterConsecTipo" onchange="renderConsecutivos()">
+        <option value="">Todos los tipos</option>
+        <option value="ME">ME</option><option value="EQ">EQ</option>
+        <option value="EO">EO</option><option value="EP">EP</option>
+        <option value="ET">ET</option><option value="CM">CM</option>
+      </select>
+    </div>
+    <div class="table-wrapper" style="max-height:60vh;overflow-y:auto">
+      <table>
+        <thead>
+          <tr><th>Prefijo</th><th>Joyería</th><th>Tipo doc</th><th>Cantidad</th><th>Último código</th><th>Próximo consecutivo</th></tr>
+        </thead>
+        <tbody id="consecutivosBody"></tbody>
+      </table>
+    </div>
+    <div class="empty-state hidden" id="emptyConsec">
+      <p>Importa tu archivo Excel para ver los consecutivos existentes.</p>
+    </div>
+  </div>
+</div>
+
+<!-- TAB: RESUMEN -->
+<div class="container tab-content hidden" id="tab-resumen">
+  <div class="stats-row" id="resumenStats"></div>
+  <div class="card">
+    <div class="card-title">Resumen por joyería</div>
+    <div class="table-wrapper">
+      <table>
+        <thead><tr><th>Joyería</th><th>Cantidad</th><th>Valor total</th><th>Último registro</th></tr></thead>
+        <tbody id="resumenBody"></tbody>
+      </table>
+    </div>
+  </div>
+  <div class="card">
+    <div class="card-title">Resumen por tipo de documento</div>
+    <div class="table-wrapper">
+      <table>
+        <thead><tr><th>Tipo</th><th>Cantidad</th><th>Valor total</th></tr></thead>
+        <tbody id="resumenTipoBody"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL: Sociedad -->
+<div class="modal-backdrop hidden" id="sociedadModal" onclick="if(event.target===this)closeSociedadModal()">
+  <div class="modal">
+    <h3>Gestionar sociedades</h3>
+    <div class="form-group" style="margin-bottom:12px">
+      <label>Nueva sociedad</label>
+      <div style="display:flex;gap:8px">
+        <input type="text" id="newSociedad" placeholder="Nombre de la sociedad" style="flex:1;padding:8px 12px;border:1px solid var(--border);border-radius:6px;font-size:.85rem;background:var(--surface);color:var(--text)">
+        <button class="btn btn-sm btn-primary" onclick="addSociedad()">Agregar</button>
+      </div>
+    </div>
+    <div id="sociedadList" style="margin-top:12px"></div>
+    <div style="margin-top:16px;text-align:right">
+      <button class="btn btn-sm btn-secondary" onclick="closeSociedadModal()">Cerrar</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL: Joyería -->
+<div class="modal-backdrop hidden" id="joyeriaModal" onclick="if(event.target===this)closeJoyeriaModal()">
+  <div class="modal">
+    <h3>Agregar joyería</h3>
+    <div class="form-grid" style="grid-template-columns:1fr">
+      <div class="form-group">
+        <label>Nombre</label>
+        <input type="text" id="newJoyNombre" placeholder="Ej: NUEVA JOYERIA">
+      </div>
+      <div class="form-group">
+        <label>Codificación (2 letras)</label>
+        <input type="text" id="newJoyCod" placeholder="Ej: NJ" maxlength="3">
+      </div>
+      <div class="form-group">
+        <label>Centro de costos</label>
+        <input type="text" id="newJoyCC" placeholder="Ej: 50">
+      </div>
+    </div>
+    <div style="margin-top:16px;display:flex;gap:8px;justify-content:flex-end">
+      <button class="btn btn-sm btn-secondary" onclick="closeJoyeriaModal()">Cancelar</button>
+      <button class="btn btn-sm btn-primary" onclick="addJoyeria()">Guardar</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL: Import Summary -->
+<div class="modal-backdrop hidden" id="importSummaryModal" onclick="if(event.target===this)this.classList.add('hidden')">
+  <div class="modal" style="max-width:650px">
+    <h3 style="display:flex;align-items:center;gap:8px">
+      <svg width="20" height="20" fill="none" stroke="var(--success)" stroke-width="2" viewBox="0 0 24 24"><path d="M9 12l2 2 4-4"/><circle cx="12" cy="12" r="10"/></svg>
+      Importación completada
+    </h3>
+    <div id="importSummaryContent"></div>
+    <div style="margin-top:16px;text-align:right">
+      <button class="btn btn-sm btn-primary" onclick="document.getElementById('importSummaryModal').classList.add('hidden')">Entendido</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+// ===== DATA STORE =====
+const DEFAULT_SOCIEDADES = ['MERCANTIL DEL CAUCA S.A.S'];
+const DEFAULT_JOYERIAS = {
+  'MERCANTIL DEL CAUCA S.A.S': [
+    {nombre:'CASTELLANO',cod:'CP',cc:'19'},{nombre:'CATAY',cod:'CT',cc:'12'},
+    {nombre:'COMERCIAL 2',cod:'C2',cc:'11'},{nombre:'CUCUTEÑA',cod:'CN',cc:'34'},
+    {nombre:'DOLAR IPIALES',cod:'DP',cc:'22'},{nombre:'DOLLAR POPAYAN',cod:'DL',cc:'08'},
+    {nombre:'DORADO',cod:'DC',cc:'41'},{nombre:'ESQUINA DORADA',cod:'EQ',cc:'13'},
+    {nombre:'ESTERLINA',cod:'ER',cc:'02'},{nombre:'EXITO ENVIGADO',cod:'EV',cc:'01'},
+    {nombre:'EXITO FLORESTA',cod:'EF',cc:'14'},{nombre:'EXITO POPAYAN',cod:'EP',cc:'07'},
+    {nombre:'FAVORITA',cod:'FD',cc:'27'},{nombre:'FORTUNA',cod:'FC',cc:'42'},
+    {nombre:'IMPERIAL',cod:'IJ',cc:'06'},{nombre:'INSTANTANEA',cod:'IC',cc:'35'},
+    {nombre:'ITALIANA',cod:'IT',cc:'04'},{nombre:'JOYA',cod:'JD',cc:'28'},
+    {nombre:'LA 40',cod:'40',cc:'31'},{nombre:'LIDER',cod:'LP',cc:'10'},
+    {nombre:'MEDALLA',cod:'MC',cc:'03'},{nombre:'MEJOR',cod:'MP',cc:'20'},
+    {nombre:'MINA',cod:'MI',cc:'36'},{nombre:'MONEDA',cod:'MN',cc:'17'},
+    {nombre:'MOTILONES',cod:'MO',cc:'38'},{nombre:'MOTILONES 2',cod:'M2',cc:'43'},
+    {nombre:'PATIOS',cod:'PA',cc:'40'},{nombre:'PERLA DEL NORTE',cod:'PN',cc:'44'},
+    {nombre:'PIRAMIDE',cod:'PC',cc:'37'},{nombre:'PRESTAMAS PASTO',cod:'PR',cc:'15'},
+    {nombre:'PRESTAMAS YOPAL',cod:'PY',cc:'29'},{nombre:'PRINCESA',cod:'PP',cc:'23'},
+    {nombre:'PULPO',cod:'PU',cc:'21'},{nombre:'RUBY',cod:'RT',cc:'24'},
+    {nombre:'SAN FRANCISCO',cod:'SF',cc:'25'},{nombre:'SAN JUAN DE PASTO',cod:'SJ',cc:'16'},
+    {nombre:'SOGAMOSO',cod:'SS',cc:'32'},{nombre:'TESORERIA',cod:'TS',cc:'99'},
+    {nombre:'TESORO',cod:'TP',cc:'18'},{nombre:'TIO',cod:'TO',cc:'39'},
+    {nombre:'TUNJA',cod:'TT',cc:'26'},{nombre:'TURQUESA',cod:'TJ',cc:'05'},
+    {nombre:'UNICENTRO',cod:'UN',cc:'45'},{nombre:'VILLA POPAYAN',cod:'VP',cc:'09'},
+    {nombre:'VILLA SOGAMOSO',cod:'VS',cc:'33'},{nombre:'YOPAL',cod:'YP',cc:'30'}
+  ]
+};
+
+function loadData(key, fallback) {
+  try { const v = localStorage.getItem(key); return v ? JSON.parse(v) : fallback; }
+  catch { return fallback; }
+}
+function saveData(key, val) {
+  try { localStorage.setItem(key, JSON.stringify(val)); } catch {}
+}
+
+let sociedades = loadData('af_sociedades', DEFAULT_SOCIEDADES);
+let currentSociedad = loadData('af_currentSociedad', sociedades[0]);
+let joyerias = loadData('af_joyerias', DEFAULT_JOYERIAS);
+let activos = loadData('af_activos', {});
+
+function getSociedadActivos() {
+  if (!activos[currentSociedad]) activos[currentSociedad] = [];
+  return activos[currentSociedad];
+}
+function getSociedadJoyerias() {
+  if (!joyerias[currentSociedad]) joyerias[currentSociedad] = [];
+  return joyerias[currentSociedad];
+}
+function persist() {
+  saveData('af_sociedades', sociedades);
+  saveData('af_currentSociedad', currentSociedad);
+  saveData('af_joyerias', joyerias);
+  saveData('af_activos', activos);
+}
+
+// ===== TOAST =====
+function showToast(msg, color) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.style.background = color || 'var(--success)';
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2800);
+}
+
+// ===== TABS =====
+function switchTab(name) {
+  document.querySelectorAll('.tab').forEach(t => t.classList.toggle('active', t.dataset.tab === name));
+  document.querySelectorAll('.tab-content').forEach(el => {
+    el.classList.toggle('hidden', el.id !== 'tab-' + name);
+  });
+  if (name === 'listado') renderListado();
+  if (name === 'maestro') renderMaestro();
+  if (name === 'consecutivos') renderConsecutivos();
+  if (name === 'resumen') renderResumen();
+}
+
+// ===== SOCIEDAD =====
+function renderSociedadSelect() {
+  const sel = document.getElementById('sociedadSelect');
+  sel.innerHTML = sociedades.map(s =>
+    '<option value="' + esc(s) + '"' + (s === currentSociedad ? ' selected' : '') + '>' + esc(s) + '</option>'
+  ).join('');
+}
+function onSociedadChange() {
+  currentSociedad = document.getElementById('sociedadSelect').value;
+  persist();
+  refreshAll();
+}
+document.getElementById('sociedadSelect').addEventListener('change', onSociedadChange);
+
+function openSociedadModal() { document.getElementById('sociedadModal').classList.remove('hidden'); renderSociedadList(); }
+function closeSociedadModal() { document.getElementById('sociedadModal').classList.add('hidden'); }
+function renderSociedadList() {
+  document.getElementById('sociedadList').innerHTML = sociedades.map(s =>
+    '<div style="display:flex;align-items:center;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--border)">' +
+    '<span style="font-size:.85rem">' + esc(s) + '</span>' +
+    (sociedades.length > 1 ? '<button class="btn btn-sm btn-danger" onclick="removeSociedad(\'' + esc(s).replace(/'/g,"\\'") + '\')">Eliminar</button>' : '') +
+    '</div>'
+  ).join('');
+}
+function addSociedad() {
+  const inp = document.getElementById('newSociedad');
+  const name = inp.value.trim().toUpperCase();
+  if (!name) return;
+  if (sociedades.includes(name)) { showToast('Ya existe', 'var(--warning)'); return; }
+  sociedades.push(name);
+  joyerias[name] = [];
+  activos[name] = [];
+  persist();
+  inp.value = '';
+  renderSociedadList();
+  renderSociedadSelect();
+  showToast('Sociedad agregada');
+}
+function removeSociedad(name) {
+  if (!confirm('Eliminar sociedad "' + name + '" y todos sus datos?')) return;
+  sociedades = sociedades.filter(s => s !== name);
+  delete joyerias[name]; delete activos[name];
+  if (currentSociedad === name) currentSociedad = sociedades[0];
+  persist();
+  renderSociedadSelect();
+  renderSociedadList();
+  refreshAll();
+}
+
+// ===== JOYERIA =====
+function renderJoyeriaSelects() {
+  const joys = getSociedadJoyerias().sort((a,b) => a.nombre.localeCompare(b.nombre));
+  const opts = '<option value="">Seleccionar...</option>' +
+    joys.map(j => '<option value="' + esc(j.nombre) + '">' + esc(j.nombre) + ' (' + esc(j.cod) + ')</option>').join('');
+  document.getElementById('fJoyeria').innerHTML = opts;
+  
+  const fOpts = '<option value="">Todas las joyerías</option>' +
+    joys.map(j => '<option value="' + esc(j.nombre) + '">' + esc(j.nombre) + '</option>').join('');
+  document.getElementById('filterJoyeria').innerHTML = fOpts;
+}
+function onJoyeriaChange() {
+  const name = document.getElementById('fJoyeria').value;
+  const joy = getSociedadJoyerias().find(j => j.nombre === name);
+  document.getElementById('fCodJoyeria').value = joy ? joy.cod : '';
+  document.getElementById('fCC').value = joy ? joy.cc : '';
+  updateCodigoInterno();
+}
+
+function openJoyeriaModal() { document.getElementById('joyeriaModal').classList.remove('hidden'); }
+function closeJoyeriaModal() { document.getElementById('joyeriaModal').classList.add('hidden'); }
+function addJoyeria() {
+  const nombre = document.getElementById('newJoyNombre').value.trim().toUpperCase();
+  const cod = document.getElementById('newJoyCod').value.trim().toUpperCase();
+  const cc = document.getElementById('newJoyCC').value.trim();
+  if (!nombre || !cod || !cc) { showToast('Completa todos los campos', 'var(--warning)'); return; }
+  const joys = getSociedadJoyerias();
+  if (joys.some(j => j.nombre === nombre)) { showToast('Ya existe', 'var(--warning)'); return; }
+  joys.push({nombre, cod, cc});
+  persist();
+  closeJoyeriaModal();
+  renderJoyeriaSelects();
+  renderMaestro();
+  showToast('Joyería agregada');
+  document.getElementById('newJoyNombre').value = '';
+  document.getElementById('newJoyCod').value = '';
+  document.getElementById('newJoyCC').value = '';
+}
+
+function renderMaestro() {
+  const q = (document.getElementById('searchMaestro')?.value || '').toLowerCase();
+  const joys = getSociedadJoyerias()
+    .filter(j => !q || j.nombre.toLowerCase().includes(q) || j.cod.toLowerCase().includes(q))
+    .sort((a,b) => a.nombre.localeCompare(b.nombre));
+  document.getElementById('maestroBody').innerHTML = joys.map(j =>
+    '<tr><td>' + esc(j.nombre) + '</td><td><span class="badge badge-info">' + esc(j.cod) + '</span></td>' +
+    '<td>' + esc(j.cc) + '</td>' +
+    '<td><button class="btn btn-sm btn-danger" onclick="removeJoyeria(\'' + esc(j.nombre).replace(/'/g,"\\'") + '\')">Eliminar</button></td></tr>'
+  ).join('');
+}
+function removeJoyeria(nombre) {
+  if (!confirm('Eliminar "' + nombre + '"?')) return;
+  joyerias[currentSociedad] = getSociedadJoyerias().filter(j => j.nombre !== nombre);
+  persist(); renderJoyeriaSelects(); renderMaestro();
+  showToast('Joyería eliminada');
+}
+
+// ===== CONSECUTIVO & CÓDIGO =====
+function getNextConsecutivo(codJoyeria, tipoDoc) {
+  const prefix = codJoyeria + '-' + tipoDoc + '-';
+  const acts = getSociedadActivos().filter(a => a.codInterno && a.codInterno.startsWith(prefix));
+  let max = 0;
+  acts.forEach(a => {
+    const num = parseInt(a.codInterno.split('-').pop(), 10);
+    if (num > max) max = num;
+  });
+  return String(max + 1).padStart(5, '0');
+}
+function getNextNumAF() {
+  const acts = getSociedadActivos();
+  let max = 0;
+  acts.forEach(a => {
+    const n = parseInt(a.numAF, 10);
+    if (n > max) max = n;
+  });
+  return String(max + 1).padStart(8, '0');
+}
+function updateCodigoInterno() {
+  const cod = document.getElementById('fCodJoyeria').value;
+  const tipo = document.getElementById('fTipoDoc').value;
+  if (cod && tipo) {
+    const consec = getNextConsecutivo(cod, tipo);
+    document.getElementById('fCodInterno').value = cod + '-' + tipo + '-' + consec;
+    document.getElementById('fNumAF').value = getNextNumAF();
+  } else {
+    document.getElementById('fCodInterno').value = '';
+    document.getElementById('fNumAF').value = '';
+  }
+}
+
+// ===== FORMAT =====
+function formatCurrency(inp) {
+  let v = inp.value.replace(/[^\d]/g, '');
+  if (v) inp.value = parseInt(v, 10).toLocaleString('es-CO');
+  else inp.value = '';
+}
+function parseCurrency(str) {
+  return parseInt((str || '0').replace(/[^\d]/g, ''), 10) || 0;
+}
+function fmtMoney(n) {
+  return '$' + (n || 0).toLocaleString('es-CO');
+}
+function fmtDate(d) {
+  if (!d) return '';
+  if (typeof d === 'string' && d.includes('-')) return d;
+  const s = String(d);
+  if (s.length === 8) return s.slice(0,4) + '-' + s.slice(4,6) + '-' + s.slice(6,8);
+  return s;
+}
+function esc(s) {
+  if (s == null) return '';
+  const d = document.createElement('div');
+  d.textContent = String(s);
+  return d.innerHTML;
+}
+
+// ===== GUARDAR =====
+function guardarActivo() {
+  const joyeria = document.getElementById('fJoyeria').value;
+  const tipoDoc = document.getElementById('fTipoDoc').value;
+  const desc = document.getElementById('fDescripcion').value.trim();
+  const valor = parseCurrency(document.getElementById('fValor').value);
+  
+  if (!joyeria || !tipoDoc || !desc) {
+    showToast('Completa joyería, tipo de documento y descripción', 'var(--warning)');
+    return false;
+  }
+  
+  const activo = {
+    numAF: document.getElementById('fNumAF').value,
+    joyeria: joyeria,
+    codJoyeria: document.getElementById('fCodJoyeria').value,
+    cc: document.getElementById('fCC').value,
+    tipoDoc: tipoDoc,
+    codInterno: document.getElementById('fCodInterno').value,
+    descripcion: desc.toUpperCase(),
+    tipoInv: document.getElementById('fTipoInv').value,
+    fechaAdq: document.getElementById('fFechaAdq').value,
+    valor: valor,
+    mesesDep: parseInt(document.getElementById('fMesesDep').value, 10),
+    nit: document.getElementById('fNIT').value.trim(),
+    proveedor: document.getElementById('fProveedor').value.trim().toUpperCase(),
+    noFactura: document.getElementById('fNoFactura').value.trim(),
+    fcg: document.getElementById('fFCG').value.trim(),
+    mesCausacion: document.getElementById('fMesCausacion').value,
+    creadaPor: document.getElementById('fCreadaPor').value.trim().toUpperCase(),
+    timestamp: Date.now()
+  };
+  
+  getSociedadActivos().push(activo);
+  persist();
+  showToast('Activo ' + activo.codInterno + ' guardado');
+  renderUltimos();
+  updateStats();
+  return true;
+}
+function guardarYSeguir() {
+  if (guardarActivo()) {
+    const joy = document.getElementById('fJoyeria').value;
+    const tipo = document.getElementById('fTipoDoc').value;
+    const mes = document.getElementById('fMesCausacion').value;
+    const creada = document.getElementById('fCreadaPor').value;
+    limpiarFormulario();
+    document.getElementById('fJoyeria').value = joy;
+    onJoyeriaChange();
+    document.getElementById('fTipoDoc').value = tipo;
+    updateCodigoInterno();
+    document.getElementById('fMesCausacion').value = mes;
+    document.getElementById('fCreadaPor').value = creada;
+  }
+}
+function limpiarFormulario() {
+  ['fJoyeria','fTipoDoc','fDescripcion','fValor','fNIT','fProveedor','fNoFactura','fFCG'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el.tagName === 'SELECT') el.selectedIndex = 0;
+    else el.value = '';
+  });
+  document.getElementById('fCodJoyeria').value = '';
+  document.getElementById('fCC').value = '';
+  document.getElementById('fCodInterno').value = '';
+  document.getElementById('fNumAF').value = '';
+}
+
+// ===== RENDER =====
+function renderUltimos() {
+  const acts = getSociedadActivos().slice(-10).reverse();
+  document.getElementById('ultimosBody').innerHTML = acts.map((a, i) =>
+    '<tr><td>' + esc(a.numAF) + '</td><td>' + esc(a.joyeria) + '</td>' +
+    '<td><span class="badge badge-info">' + esc(a.codInterno) + '</span></td>' +
+    '<td>' + esc(a.descripcion) + '</td><td style="text-align:right">' + fmtMoney(a.valor) + '</td>' +
+    '<td>' + esc(fmtDate(a.fechaAdq)) + '</td><td>' + esc(a.mesCausacion) + '</td>' +
+    '<td><button class="btn btn-sm btn-danger" onclick="eliminarActivo(' + (getSociedadActivos().length - 1 - i) + ')">x</button></td></tr>'
+  ).join('') || '<tr><td colspan="8" style="text-align:center;color:var(--text-muted);padding:24px">Sin activos creados aún</td></tr>';
+}
+function eliminarActivo(idx) {
+  if (!confirm('Eliminar este activo?')) return;
+  getSociedadActivos().splice(idx, 1);
+  persist(); renderUltimos(); updateStats();
+  showToast('Activo eliminado');
+}
+
+function renderListado() {
+  const q = (document.getElementById('searchText')?.value || '').toLowerCase();
+  const fj = document.getElementById('filterJoyeria')?.value || '';
+  const ft = document.getElementById('filterTipoDoc')?.value || '';
+  const fm = document.getElementById('filterMes')?.value || '';
+  
+  // Populate month filter
+  const meses = [...new Set(getSociedadActivos().map(a => a.mesCausacion).filter(Boolean))].sort().reverse();
+  const fmSel = document.getElementById('filterMes');
+  const currentFm = fmSel.value;
+  fmSel.innerHTML = '<option value="">Todos los meses</option>' +
+    meses.map(m => '<option value="' + esc(m) + '"' + (m === currentFm ? ' selected' : '') + '>' + esc(m) + '</option>').join('');
+  
+  let filtered = getSociedadActivos().filter(a => {
+    if (q && !(a.descripcion||'').toLowerCase().includes(q) && !(a.codInterno||'').toLowerCase().includes(q) && !(a.joyeria||'').toLowerCase().includes(q)) return false;
+    if (fj && a.joyeria !== fj) return false;
+    if (ft && a.tipoDoc !== ft) return false;
+    if (fm && a.mesCausacion !== fm) return false;
+    return true;
+  });
+  
+  document.getElementById('countResults').textContent = filtered.length + ' resultado' + (filtered.length !== 1 ? 's' : '');
+  document.getElementById('emptyList').classList.toggle('hidden', filtered.length > 0);
+  
+  document.getElementById('listadoBody').innerHTML = filtered.reverse().map((a, i) =>
+    '<tr><td>' + esc(a.numAF) + '</td><td>' + esc(a.joyeria) + '</td><td>' + esc(a.cc) + '</td>' +
+    '<td>' + esc(a.codJoyeria) + '</td><td><span class="badge badge-info">' + esc(a.tipoDoc) + '</span></td>' +
+    '<td>' + esc(a.codInterno) + '</td><td>' + esc(a.descripcion) + '</td>' +
+    '<td>' + esc(a.tipoInv) + '</td><td>' + esc(fmtDate(a.fechaAdq)) + '</td>' +
+    '<td style="text-align:right">' + fmtMoney(a.valor) + '</td><td>' + esc(a.mesesDep) + '</td>' +
+    '<td>' + esc(a.proveedor) + '</td><td>' + esc(a.mesCausacion) + '</td>' +
+    '<td><button class="btn btn-sm btn-danger" onclick="eliminarActivoByCode(\'' + esc(a.codInterno).replace(/'/g,"\\'") + '\')">x</button></td></tr>'
+  ).join('');
+}
+function eliminarActivoByCode(cod) {
+  if (!confirm('Eliminar activo ' + cod + '?')) return;
+  const acts = getSociedadActivos();
+  const idx = acts.findIndex(a => a.codInterno === cod);
+  if (idx >= 0) acts.splice(idx, 1);
+  persist(); renderListado(); renderUltimos(); updateStats();
+  showToast('Activo eliminado');
+}
+function filtrarListado() { renderListado(); }
+
+function renderResumen() {
+  const acts = getSociedadActivos();
+  const totalValor = acts.reduce((s, a) => s + (a.valor || 0), 0);
+  const joyCount = {};
+  const tipoCount = {};
+  acts.forEach(a => {
+    if (!joyCount[a.joyeria]) joyCount[a.joyeria] = {cant:0, valor:0, ultimo:''};
+    joyCount[a.joyeria].cant++;
+    joyCount[a.joyeria].valor += a.valor || 0;
+    if (a.mesCausacion > joyCount[a.joyeria].ultimo) joyCount[a.joyeria].ultimo = a.mesCausacion;
+    
+    if (!tipoCount[a.tipoDoc]) tipoCount[a.tipoDoc] = {cant:0, valor:0};
+    tipoCount[a.tipoDoc].cant++;
+    tipoCount[a.tipoDoc].valor += a.valor || 0;
+  });
+  
+  document.getElementById('resumenStats').innerHTML =
+    '<div class="stat-card"><div class="stat-value">' + acts.length + '</div><div class="stat-label">Total activos</div></div>' +
+    '<div class="stat-card"><div class="stat-value">' + fmtMoney(totalValor) + '</div><div class="stat-label">Valor total inversión</div></div>' +
+    '<div class="stat-card"><div class="stat-value">' + Object.keys(joyCount).length + '</div><div class="stat-label">Joyerías con activos</div></div>' +
+    '<div class="stat-card"><div class="stat-value">' + Object.keys(tipoCount).length + '</div><div class="stat-label">Tipos de documento</div></div>';
+  
+  document.getElementById('resumenBody').innerHTML = Object.entries(joyCount)
+    .sort((a,b) => b[1].valor - a[1].valor)
+    .map(([k,v]) => '<tr><td>' + esc(k) + '</td><td>' + v.cant + '</td><td style="text-align:right">' + fmtMoney(v.valor) + '</td><td>' + esc(v.ultimo) + '</td></tr>')
+    .join('');
+  
+  const tipoNames = {ME:'Mejoras',EQ:'Equipo',EO:'Equipo oficina',EP:'Equipo proceso',ET:'Equipo transporte',CM:'Compra mayor'};
+  document.getElementById('resumenTipoBody').innerHTML = Object.entries(tipoCount)
+    .sort((a,b) => b[1].valor - a[1].valor)
+    .map(([k,v]) => '<tr><td><span class="badge badge-info">' + esc(k) + '</span> ' + esc(tipoNames[k]||'') + '</td><td>' + v.cant + '</td><td style="text-align:right">' + fmtMoney(v.valor) + '</td></tr>')
+    .join('');
+}
+
+function renderConsecutivos() {
+  const acts = getSociedadActivos();
+  const q = (document.getElementById('searchConsec')?.value || '').toLowerCase();
+  const ft = document.getElementById('filterConsecTipo')?.value || '';
+
+  // Build consecutive map
+  const consMap = {};
+  let maxAF = 0;
+  acts.forEach(a => {
+    const afNum = parseInt(a.numAF, 10);
+    if (afNum > maxAF) maxAF = afNum;
+
+    if (a.codInterno) {
+      const parts = a.codInterno.split('-');
+      if (parts.length >= 3) {
+        const prefix = parts[0] + '-' + parts[1];
+        const num = parseInt(parts[2], 10) || 0;
+        if (!consMap[prefix]) consMap[prefix] = { max: 0, count: 0, last: '', joyeria: a.joyeria, tipoDoc: parts[1] };
+        consMap[prefix].count++;
+        if (num > consMap[prefix].max) {
+          consMap[prefix].max = num;
+          consMap[prefix].last = a.codInterno;
+        }
+      }
+    }
+  });
+
+  document.getElementById('nextAFBadge').textContent = 'Próximo AF: ' + String(maxAF + 1).padStart(8, '0');
+
+  let sorted = Object.entries(consMap)
+    .filter(([prefix, info]) => {
+      if (q && !prefix.toLowerCase().includes(q) && !(info.joyeria||'').toLowerCase().includes(q)) return false;
+      if (ft && info.tipoDoc !== ft) return false;
+      return true;
+    })
+    .sort((a,b) => a[0].localeCompare(b[0]));
+
+  document.getElementById('emptyConsec').classList.toggle('hidden', sorted.length > 0);
+
+  document.getElementById('consecutivosBody').innerHTML = sorted.map(([prefix, info]) => {
+    const next = prefix + '-' + String(info.max + 1).padStart(5, '0');
+    return '<tr>' +
+      '<td><span class="badge badge-info">' + esc(prefix) + '</span></td>' +
+      '<td>' + esc(info.joyeria) + '</td>' +
+      '<td>' + esc(info.tipoDoc) + '</td>' +
+      '<td style="text-align:center">' + info.count + '</td>' +
+      '<td>' + esc(info.last) + ' <span style="color:var(--text-muted);font-size:.75rem">(#' + info.max + ')</span></td>' +
+      '<td style="color:var(--success);font-weight:600">' + esc(next) + '</td>' +
+      '</tr>';
+  }).join('');
+}
+
+function updateStats() {
+  const acts = getSociedadActivos();
+  const now = new Date();
+  const mesActual = now.getFullYear() + '-' + String(now.getMonth()+1).padStart(2,'0');
+  const delMes = acts.filter(a => a.mesCausacion === mesActual).length;
+  const totalVal = acts.reduce((s, a) => s + (a.valor || 0), 0);
+  const joys = new Set(acts.map(a => a.joyeria));
+  
+  document.getElementById('totalActivos').textContent = acts.length;
+  document.getElementById('activosMes').textContent = delMes;
+  document.getElementById('valorTotal').textContent = fmtMoney(totalVal);
+  document.getElementById('joyeriasActivas').textContent = joys.size;
+}
+
+// ===== EXPORT / IMPORT =====
+async function exportToExcel() {
+  const acts = getSociedadActivos();
+  if (!acts.length) { showToast('No hay datos para exportar', 'var(--warning)'); return; }
+  
+  const data = acts.map(a => ({
+    'Activo fijo': a.numAF,
+    'Joyería': a.joyeria,
+    'C.O.': a.cc,
+    'Codificación': a.codJoyeria,
+    'Tipo Doc': a.tipoDoc,
+    'Código Interno AF': a.codInterno,
+    'Descripción': a.descripcion,
+    'Tipo Inv.': a.tipoInv,
+    'Fecha Adq.': a.fechaAdq,
+    'Valor': a.valor,
+    'Meses Dep.': a.mesesDep,
+    'NIT': a.nit,
+    'Proveedor': a.proveedor,
+    'No. Factura': a.noFactura,
+    'FCG': a.fcg,
+    'Mes Causación': a.mesCausacion,
+    'Creada por': a.creadaPor
+  }));
+  
+  const ws = XLSX.utils.json_to_sheet(data);
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, currentSociedad.substring(0, 31));
+  
+  // Maestro sheet
+  const maestroData = getSociedadJoyerias().map(j => ({
+    'Nombre': j.nombre, 'Codificación': j.cod, 'Centro de Costos': j.cc
+  }));
+  const ws2 = XLSX.utils.json_to_sheet(maestroData);
+  XLSX.utils.book_append_sheet(wb, ws2, 'MAESTRO');
+  
+  const fileName = 'ACTIVOS_FIJOS_' + currentSociedad.replace(/[^A-Z0-9]/g, '_') + '.xlsx';
+
+  XLSX.writeFile(wb, fileName);
+  showToast('Archivo descargado: ' + fileName);
+}
+
+function importFromExcel() { document.getElementById('importFile').click(); }
+
+// Extract tipo doc from cod interno (e.g. "IJ-ME-00001" -> "ME")
+function extractTipoDocFromCod(codInterno) {
+  if (!codInterno) return '';
+  const parts = codInterno.split('-');
+  if (parts.length >= 2) {
+    const td = parts[1].toUpperCase();
+    if (['ME','EQ','EO','EP','ET','CM'].includes(td)) return td;
+  }
+  return '';
+}
+
+// Smart column finder: maps your file's headers to our fields
+function buildColumnMap(headers) {
+  const map = {};
+  const hLower = headers.map(h => (h||'').toString().toLowerCase().trim());
+
+  const patterns = {
+    numAF:      ['activo fijo','activo','no. activo','num af'],
+    joyeria:    ['nombre de joyeria','joyería','joyeria','nombre joyeria','sucursal'],
+    cc:         ['c. o.','c.o.','centro de costos','centro costos','cc'],
+    codJoyeria: ['codificacion joyeria','codificación','codificacion','cod joyeria'],
+    tipoDoc:    ['tipo de documento','tipo doc','tipo documento'],
+    codInterno: ['cod interno af','código interno af','codigo interno','cod interno'],
+    descripcion:['descripción','descripcion','descripcion af','detalle'],
+    tipoInv:    ['tipo inv.','tipo inv','tipo inventario','clase activo'],
+    fechaAdq:   ['fecha adq.','fecha adq','fecha adquisicion','fecha adquisición','fecha'],
+    mesesDep:   ['meses depreciacion','meses dep.','meses dep','vida util','vida útil'],
+    hojaVida:   ['hoja de vida'],
+    dadoAlta:   ['dado de alta'],
+    nit:        ['nit'],
+    proveedor:  ['proveedor'],
+    noFactura:  ['no fact proveedor','no. factura','factura'],
+    fcg:        ['fcg'],
+    mesCausacion:['mes de causacion','mes causación','mes causacion'],
+    mesHojaVida:['mes hoja de vida'],
+    creadaPor:  ['creada por','creado por','usuario']
+  };
+
+  for (const [field, keys] of Object.entries(patterns)) {
+    for (let i = 0; i < hLower.length; i++) {
+      if (keys.some(k => hLower[i] === k || hLower[i].includes(k))) {
+        map[field] = i;
+        break;
+      }
+    }
+  }
+  return map;
+}
+
+// Find value column (col J in original = index 9, often has no header)
+function findValueColumn(ws, headers) {
+  // First check if any header matches "valor"
+  for (let i = 0; i < headers.length; i++) {
+    const h = (headers[i]||'').toString().toLowerCase();
+    if (h === 'valor' || h === 'costo' || h === 'monto' || h === 'importe') return i;
+  }
+  // Check column J (index 9) for numeric data with no header
+  const cell = ws['J2'] || ws['J3'];
+  if (cell && typeof cell.v === 'number') return 9;
+  // Scan for first unheadered column with numbers
+  for (let col = 0; col < 20; col++) {
+    const letter = XLSX.utils.encode_col(col);
+    const hCell = ws[letter + '1'];
+    const dCell = ws[letter + '2'];
+    if ((!hCell || !hCell.v) && dCell && typeof dCell.v === 'number' && dCell.v > 1000) return col;
+  }
+  return -1;
+}
+
+function handleImport(e) {
+  const file = e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = function(ev) {
+    try {
+      const wb = XLSX.read(ev.target.result, {type:'array'});
+      const ws = wb.Sheets[wb.SheetNames[0]];
+
+      // Read as array of arrays for precise column control
+      const rawData = XLSX.utils.sheet_to_json(ws, {header:1, defval:''});
+      if (rawData.length < 2) { showToast('Archivo vacío', 'var(--warning)'); return; }
+
+      const headers = rawData[0];
+      const colMap = buildColumnMap(headers);
+      const valCol = findValueColumn(ws, headers);
+
+      const existingCodes = new Set(getSociedadActivos().map(a => a.codInterno));
+      let count = 0, skipped = 0, duplicates = 0;
+
+      for (let i = 1; i < rawData.length; i++) {
+        const r = rawData[i];
+        if (!r || r.every(c => c === '' || c == null)) continue;
+
+        const cell = (idx) => idx != null && idx >= 0 ? (r[idx] ?? '').toString().trim() : '';
+
+        const codInterno = cell(colMap.codInterno);
+        const desc = cell(colMap.descripcion);
+        if (!desc && !codInterno) { skipped++; continue; }
+
+        // Skip duplicates
+        if (codInterno && existingCodes.has(codInterno)) { duplicates++; continue; }
+
+        let tipoDoc = cell(colMap.tipoDoc);
+        if (!tipoDoc) tipoDoc = extractTipoDocFromCod(codInterno);
+
+        let valor = 0;
+        if (valCol >= 0) {
+          const rawVal = r[valCol];
+          valor = typeof rawVal === 'number' ? Math.round(rawVal) :
+            parseInt((rawVal||'0').toString().replace(/[^\d]/g,''), 10) || 0;
+        }
+
+        const activo = {
+          numAF: cell(colMap.numAF) || getNextNumAF(),
+          joyeria: cell(colMap.joyeria),
+          codJoyeria: cell(colMap.codJoyeria),
+          cc: cell(colMap.cc),
+          tipoDoc: tipoDoc,
+          codInterno: codInterno,
+          descripcion: (desc || 'SIN DESCRIPCION').toUpperCase(),
+          tipoInv: cell(colMap.tipoInv),
+          fechaAdq: fmtDate(cell(colMap.fechaAdq)),
+          valor: valor,
+          mesesDep: parseInt(cell(colMap.mesesDep) || '60', 10) || 60,
+          nit: cell(colMap.nit),
+          proveedor: cell(colMap.proveedor),
+          noFactura: cell(colMap.noFactura),
+          fcg: cell(colMap.fcg),
+          mesCausacion: cell(colMap.mesCausacion),
+          creadaPor: cell(colMap.creadaPor),
+          timestamp: Date.now()
+        };
+
+        if (codInterno) existingCodes.add(codInterno);
+        getSociedadActivos().push(activo);
+        count++;
+      }
+
+      persist();
+      refreshAll();
+
+      // Build consecutive summary
+      showImportSummary(count, skipped, duplicates);
+
+    } catch (err) {
+      showToast('Error al importar: ' + err.message, 'var(--danger)');
+      console.error(err);
+    }
+  };
+  reader.readAsArrayBuffer(file);
+  e.target.value = '';
+}
+
+function showImportSummary(count, skipped, duplicates) {
+  const acts = getSociedadActivos();
+
+  // Calculate max consecutives per prefix
+  const consecutivos = {};
+  let maxAF = 0;
+  acts.forEach(a => {
+    // Track global AF number
+    const afNum = parseInt(a.numAF, 10);
+    if (afNum > maxAF) maxAF = afNum;
+
+    // Track per-prefix consecutive
+    if (a.codInterno) {
+      const parts = a.codInterno.split('-');
+      if (parts.length >= 3) {
+        const prefix = parts[0] + '-' + parts[1];
+        const num = parseInt(parts[2], 10) || 0;
+        if (!consecutivos[prefix] || num > consecutivos[prefix].max) {
+          consecutivos[prefix] = { max: num, last: a.codInterno, joyeria: a.joyeria };
+        }
+      }
+    }
+  });
+
+  // Sort by prefix
+  const sorted = Object.entries(consecutivos).sort((a,b) => a[0].localeCompare(b[0]));
+
+  let html = '<div style="margin-bottom:16px">' +
+    '<div style="display:flex;gap:12px;flex-wrap:wrap;margin-bottom:12px">' +
+    '<span class="badge badge-success" style="font-size:.82rem;padding:6px 14px">' + count + ' importados</span>' +
+    (duplicates > 0 ? '<span class="badge badge-warning" style="font-size:.82rem;padding:6px 14px">' + duplicates + ' duplicados omitidos</span>' : '') +
+    (skipped > 0 ? '<span class="badge" style="background:var(--surface-alt);color:var(--text-muted);font-size:.82rem;padding:6px 14px">' + skipped + ' filas vacías</span>' : '') +
+    '</div>' +
+    '<p style="font-size:.85rem;color:var(--text-secondary);margin:0">Próximo número de activo fijo: <strong style="color:var(--accent)">' + String(maxAF + 1).padStart(8, '0') + '</strong></p>' +
+    '</div>';
+
+  html += '<div style="font-size:.82rem;font-weight:600;margin-bottom:8px;color:var(--text-secondary)">Últimos consecutivos por prefijo (el sistema continuará desde aquí)</div>';
+  html += '<div class="table-wrapper" style="max-height:300px;overflow-y:auto">' +
+    '<table><thead><tr><th>Prefijo</th><th>Joyería</th><th>Último código</th><th>Próximo</th></tr></thead><tbody>';
+
+  sorted.forEach(([prefix, info]) => {
+    const next = prefix + '-' + String(info.max + 1).padStart(5, '0');
+    html += '<tr><td><span class="badge badge-info">' + esc(prefix) + '</span></td>' +
+      '<td>' + esc(info.joyeria) + '</td>' +
+      '<td>' + esc(info.last) + '</td>' +
+      '<td style="color:var(--success);font-weight:600">' + esc(next) + '</td></tr>';
+  });
+
+  html += '</tbody></table></div>';
+
+  document.getElementById('importSummaryContent').innerHTML = html;
+  document.getElementById('importSummaryModal').classList.remove('hidden');
+}
+
+// ===== INIT =====
+function refreshAll() {
+  renderSociedadSelect();
+  renderJoyeriaSelects();
+  renderUltimos();
+  updateStats();
+  // Set default date
+  const now = new Date();
+  document.getElementById('fFechaAdq').value = now.toISOString().slice(0,10);
+  document.getElementById('fMesCausacion').value = now.toISOString().slice(0,7);
+}
+
+refreshAll();
+</script>
+</body>
+</html>
